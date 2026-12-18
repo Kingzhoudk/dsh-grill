@@ -22,6 +22,7 @@ window.__ModuleLoader__.load({
     const NS = 'grill'
     const PACKAGE_ID = 'dsh-grill'
     const SWITCH_ID = 'grill-switch'
+    const LEVELS = ['standard', 'hard', 'max']
 
     const EN = {
       'label': 'Grill',
@@ -32,6 +33,13 @@ window.__ModuleLoader__.load({
       'title.busy': 'Switching interrogation mode…',
       'title.pending': 'Reading this conversation\'s interrogation state…',
       'aria.pending': 'Interrogation state is still loading for this conversation',
+      'level.menu': 'Interrogation level',
+      'level.standard': 'Standard',
+      'level.hard': 'Hard',
+      'level.max': 'Max',
+      'level.standard.desc': 'Prompt protocol only; no host gate.',
+      'level.hard.desc': 'Prompt protocol plus host gate: one answered question per turn.',
+      'level.max.desc': 'Host gate with two answered questions; maximum intensity.',
       'error.failed': 'Could not switch interrogation mode',
       'error.unavailable': 'This conversation cannot run the /grill command',
     }
@@ -45,6 +53,13 @@ window.__ModuleLoader__.load({
       'title.busy': '正在切换拷问模式…',
       'title.pending': '正在读取本会话的拷问状态…',
       'aria.pending': '本会话拷问状态尚未就绪',
+      'level.menu': '拷问强度',
+      'level.standard': '标准',
+      'level.hard': '高强度',
+      'level.max': '极限',
+      'level.standard.desc': '仅提示词协议，不启用宿主门禁。',
+      'level.hard.desc': '提示词协议 + 宿主门禁：每轮至少一个已回答问题。',
+      'level.max.desc': '宿主门禁要求两个已回答问题，拷问强度最高。',
       'error.failed': '切换拷问模式失败',
       'error.unavailable': '当前会话无法执行 /grill 命令',
     }
@@ -106,6 +121,76 @@ window.__ModuleLoader__.load({
 }
 .dsh-grill-toggle[aria-checked='false'] .dsh-grill-thumb { background: var(--dsw-alias-switch-thumb); }
 .dsh-grill-toggle[aria-checked='true'] .dsh-grill-thumb { transform: translateX(12px); }
+.dsh-grill-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.dsh-grill-level {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .dsh-grill-level:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+}
+.dsh-grill-level:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+.dsh-grill-level:disabled { cursor: default; opacity: 0.6; }
+.dsh-grill-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 4px);
+  z-index: 100;
+  box-sizing: border-box;
+  min-width: 220px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsw-elevation-prominent);
+  color: var(--dsw-alias-label-primary);
+}
+.dsh-grill-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+.dsh-grill-menu-item:hover:not(:disabled),
+.dsh-grill-menu-item:focus-visible { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-grill-menu-item[aria-checked='true'] { color: var(--dsw-alias-brand-primary); }
+.dsh-grill-menu-item:disabled { cursor: default; opacity: 0.6; }
+.dsh-grill-menu-desc {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+}
 @media (prefers-reduced-motion: reduce) {
   .dsh-grill-track, .dsh-grill-thumb { transition: none; }
 }
@@ -133,6 +218,8 @@ window.__ModuleLoader__.load({
       // yet. The pending title/aria-busy say the state is not final.
       const known = projection !== undefined && projection !== null
       const active = projection !== undefined && projection !== null && projection.active === true
+      const level = known && LEVELS.includes(projection.level) ? projection.level : 'hard'
+      const levelLabel = t(`level.${level}`)
       const removed = typeof useSession === 'function' && useSession(snapshot => snapshot.removed) === true
       // Executing a slash command is the `commands/execute` endpoint, not
       // `session/prompt`: in a shared Session a viewer may prompt the source but
@@ -145,10 +232,12 @@ window.__ModuleLoader__.load({
       const commandDenied = commandAllowed === false
       const [pending, setPending] = React.useState(false)
       const [error, setError] = React.useState(null)
+      const [menuOpen, setMenuOpen] = React.useState(false)
       const alive = React.useRef(true)
       // Latest Session identity for late settlement: a response that lands after
       // the user switched Sessions must not write into the new Session's switch.
       const currentSession = React.useRef(sessionId)
+      const rootRef = React.useRef(null)
 
       React.useEffect(() => {
         alive.current = true
@@ -159,19 +248,36 @@ window.__ModuleLoader__.load({
         currentSession.current = sessionId
         setPending(false)
         setError(null)
+        setMenuOpen(false)
       }, [sessionId])
+
+      React.useEffect(() => {
+        if (!menuOpen) return undefined
+        const onPointer = (event) => {
+          if (rootRef.current !== null && typeof rootRef.current.contains === 'function'
+            && !rootRef.current.contains(event.target)) {
+            setMenuOpen(false)
+          }
+        }
+        const onKey = (event) => { if (event.key === 'Escape') setMenuOpen(false) }
+        document.addEventListener('mousedown', onPointer)
+        document.addEventListener('keydown', onKey)
+        return () => {
+          document.removeEventListener('mousedown', onPointer)
+          document.removeEventListener('keydown', onKey)
+        }
+      }, [menuOpen])
 
       const title = error !== null
         ? `${t('error.failed')}: ${error}`
         : !known ? t('title.pending')
-          : pending ? t('title.busy') : t(active ? 'title.on' : 'title.off')
+          : pending ? t('title.busy') : `${t(active ? 'title.on' : 'title.off')} [${levelLabel}]`
 
-      const toggle = () => {
+      const runCommand = (line) => {
         if (pending || removed || commandDenied) return
         setPending(true)
         setError(null)
         const target = sessionId
-        const line = active ? '/grill off' : '/grill on'
         let request
         try {
           request = ctx.remote.commands.execute(target, line, [])
@@ -211,27 +317,81 @@ window.__ModuleLoader__.load({
           .then(() => { if (!stale()) setPending(false) })
       }
 
+      const toggle = () => {
+        if (pending || removed || commandDenied) return
+        setMenuOpen(false)
+        runCommand(active ? '/grill off' : '/grill on')
+      }
+
+      const chooseLevel = (nextLevel) => {
+        if (pending || removed || commandDenied) return
+        setMenuOpen(false)
+        runCommand(`/grill ${nextLevel}`)
+      }
+
+      const disabled = pending || removed || commandDenied
+
       return h(
         React.Fragment,
         null,
         h('style', { key: 'style', 'data-plugin': PACKAGE_ID }, CSS),
         h(
-          'button',
-          {
-            type: 'button',
-            role: 'switch',
-            'aria-checked': active,
-            'aria-label': t(active ? 'aria.on' : 'aria.off'),
-            'aria-busy': !known || pending ? true : undefined,
-            title,
-            disabled: pending || removed || commandDenied,
-            className: 'dsh-grill-toggle',
-            ...(error === null ? {} : { 'data-error': '' }),
-            onMouseDown: (event) => { event.preventDefault() },
-            onClick: toggle,
-          },
-          h('span', { className: 'dsh-grill-label', key: 'label' }, t('label')),
-          h('span', { className: 'dsh-grill-track', key: 'track' }, h('span', { className: 'dsh-grill-thumb' })),
+          'span',
+          { key: 'control', className: 'dsh-grill-control', ref: rootRef },
+          h(
+            'button',
+            {
+              type: 'button',
+              role: 'switch',
+              'aria-checked': active,
+              'aria-label': t(active ? 'aria.on' : 'aria.off'),
+              'aria-busy': !known || pending ? true : undefined,
+              title,
+              disabled,
+              className: 'dsh-grill-toggle',
+              ...(error === null ? {} : { 'data-error': '' }),
+              onMouseDown: (event) => { event.preventDefault() },
+              onClick: toggle,
+            },
+            h('span', { className: 'dsh-grill-label', key: 'label' }, t('label')),
+            h('span', { className: 'dsh-grill-track', key: 'track' }, h('span', { className: 'dsh-grill-thumb' })),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'dsh-grill-level',
+              'aria-label': `${t('level.menu')}: ${levelLabel}`,
+              'aria-haspopup': 'menu',
+              'aria-expanded': menuOpen,
+              title: `${t('level.menu')}: ${levelLabel}`,
+              disabled,
+              onMouseDown: (event) => { event.preventDefault() },
+              onClick: () => { setMenuOpen(open => !open) },
+            },
+            levelLabel,
+          ),
+          menuOpen
+            ? h(
+              'div',
+              { className: 'dsh-grill-menu', role: 'menu', key: 'menu' },
+              LEVELS.map(option => h(
+                'button',
+                {
+                  key: option,
+                  type: 'button',
+                  role: 'menuitemradio',
+                  'aria-checked': option === level,
+                  className: 'dsh-grill-menu-item',
+                  disabled,
+                  onMouseDown: (event) => { event.preventDefault() },
+                  onClick: () => chooseLevel(option),
+                },
+                h('span', { key: 'name' }, t(`level.${option}`)),
+                h('span', { key: 'desc', className: 'dsh-grill-menu-desc' }, t(`level.${option}.desc`)),
+              )),
+            )
+            : null,
         ),
       )
     }

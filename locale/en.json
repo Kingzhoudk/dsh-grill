@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Interrogation mode (Grill)",
-    "description": "Adds a switch to the composer tool row in every Web conversation, and a /grill on|off|status|toggle command usable in every environment (terminal, ACP/SDK, IM, headless defaults via config). While on, the agent analyzes each request for ambiguity, missing information and contradictions, asks focused questions with concrete repair options, and only plans or executes after every blocking question is resolved. A spawned subagent inherits an active parent; a delegated child reports unresolved questions in its final result; where no human can answer (NO_PROVIDER), the agent writes the questions and acts on its recommendation for reversible work."
+    "description": "Adds a switch and an intensity menu to the composer tool row in every Web conversation, and a /grill on|off|status|toggle|standard|hard|max command usable in every environment. While on, the agent grills the request hard; at hard/max the host enforces a gate through tools/pre-execute: tool calls outside the read-only allowlist are denied with GRILL_GATE_CLOSED until the current user turn has enough actually answered ask_user_question items (hard: 1, max: 2). Skips, errors, pending results and prose do not count; ask_user_question and read-only tools always pass, and delegated subagent sessions are exempt. The count resets on every turn/start, so even a continuation needs a confirmation question. standard keeps the prompt-only protocol with no host gate."
   }
 }

@@ -1,15 +1,15 @@
 {
   "name": "dsh-grill",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "private": true,
-  "description": "拷问 (Grill) mode: a per-conversation switch and slash command that makes the agent analyze every request for ambiguity, missing information and contradictions, ask focused questions with concrete fixes, and only plan or execute after every blocking question is resolved. Works in Web/Desktop, IM, ACP/SDK and headless environments.",
+  "description": "拷问 (Grill) mode: a per-conversation switch, /grill intensity levels (standard/hard/max), and a host-enforced gate that denies state-changing tool calls until the current turn has the required answered questions — plus a harder prompt protocol and a composer level menu. Works in Web/Desktop, IM, ACP/SDK and headless environments.",
   "type": "module",
   "main": "./index.js",
   "scripts": {
     "test": "node scripts/test.mjs"
   },
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "dsh": ">=0.2.2-rc.1 <0.4.0"
   },
   "exports": {
     ".": "./index.js",

@@ -134,6 +134,33 @@ assert.equal(toggle.getAttribute('aria-label'), 'aria.on')
 await act(async () => { fireEvent.click(toggle) })
 assert.deepEqual(executeCalls[1], ['session-1', '/grill off', []])
 
+// The level control shows the projected level (falling back to hard) and its
+// menu executes `/grill <level>`.
+cleanup()
+const leveled = render(React.createElement(entry.component, props({ projection: { active: true, level: 'max' } })))
+const levelButton = leveled.getByRole('button', { name: 'level.menu: level.max' })
+assert.equal(levelButton.textContent, 'level.max')
+await act(async () => { fireEvent.click(levelButton) })
+let items = leveled.getAllByRole('menuitemradio')
+assert.equal(items.length, 3, 'the menu offers all three levels')
+assert.ok(items.find(item => item.getAttribute('aria-checked') === 'true')?.textContent?.startsWith('level.max'),
+  'the projected level is the checked item')
+await act(async () => { fireEvent.click(items[0]) })
+assert.deepEqual(executeCalls[executeCalls.length - 1], ['session-1', '/grill standard', []])
+assert.equal(leveled.queryByRole('menu'), null, 'choosing a level closes the menu')
+await act(async () => { fireEvent.click(levelButton) })
+assert.ok(leveled.getByRole('menu') !== null, 'the menu reopens')
+await act(async () => { fireEvent.keyDown(document, { key: 'Escape' }) })
+assert.equal(leveled.queryByRole('menu'), null, 'Escape closes the menu')
+await act(async () => { fireEvent.click(levelButton) })
+await act(async () => { fireEvent.mouseDown(document.body) })
+assert.equal(leveled.queryByRole('menu'), null, 'an outside press closes the menu')
+cleanup()
+const legacyLevel = render(React.createElement(entry.component, props({ projection: { active: true } })))
+assert.equal(legacyLevel.getByRole('button', { name: 'level.menu: level.hard' }).textContent, 'level.hard',
+  'a projection without level falls back to hard')
+cleanup()
+
 // A rejected command shows the failure in the title and leaves the slot alive.
 cleanup()
 const failure = { ok: false, error: { code: 'COMMAND_FAILED', message: 'boom' } }

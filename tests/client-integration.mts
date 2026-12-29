@@ -55,7 +55,7 @@ const requireForBundle = (name) => {
   throw new Error(`unexpected external module ${JSON.stringify(name)}`)
 }
 const plugin = registration.factory(requireForBundle)
-assert.deepEqual(plugin.inject, ['slots', 'locale', 'remote', 'remote.commands'])
+assert.deepEqual(plugin.inject, ['slots', 'locale', 'remote', 'remote:commands'])
 
 const executeCalls = []
 const ctx = {

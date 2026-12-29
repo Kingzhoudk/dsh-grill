@@ -224,11 +224,10 @@ activates through the live profile patch; the browser half is served as a client
 module and appears in the composer of every conversation after the page picks up
 the new client graph.
 
-The package declares `engines.dsh: ">=0.2.2-rc.1 <0.4.0"`, so the plugin manager
-accepts both the 0.2.x line and the 0.3.0 release candidates it was exercised
-against, and refuses later incompatible runtimes. The range is written
-explicitly because prereleases participate in the check and `^0.2.2` would
-reject `0.2.2-rc.1`.
+The package declares `engines.dsh: "^0.4.0-rc.1"`, so the plugin manager
+accepts the 0.4.0 release candidates it was exercised against, and refuses
+later incompatible runtimes. The range is written explicitly because
+prereleases participate in the check.
 
 ## Testing
 

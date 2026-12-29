@@ -86,7 +86,7 @@ async function mountContext(adapterRequests, config) {
   await own.plugin(NativeToolRegistry)
   await own.plugin(AgentRegistry)
   await own.plugin(CommandsRuntime)
-  await own.plugin(AgentLoop, { agents: [] })
+  await own.plugin(AgentLoop, {})
   await own.plugin(Grill, config)
   const adapter = new MockAdapter(Array.from({ length: adapterRequests }, () => textResponse('ok')))
   own.llm.registerAdapter(['mock'], adapter)
@@ -124,7 +124,10 @@ function answeredReply(callId, selected) {
 
 const { ctx, adapter } = await mountContext(8)
 const signal = new AbortController().signal
-const agent = await ctx.agentLoop.create(SessionId('grill-test'), { provider: 'mock', model: 'mock' })
+const { agent } = await ctx.agents.create({
+  sessionId: SessionId('grill-test'),
+  agentOptions: { provider: 'mock', model: 'mock' },
+})
 
 // 0. default state: off at the default hard level, no prompt section
 assert.deepEqual(ctx.sessionProjections.snapshot(agent.session).values.grill, { active: false, level: 'hard' })
@@ -351,11 +354,11 @@ assert.throws(() => Grill.resolveGrillConfig({ section: 'x'.repeat(20_000), appe
 //     protocol, and is exempt from the host gate.
 const parentOn = await ctx.commands.execute(agent, '/grill max', [], signal)
 assert.equal(parentOn?.result.kind, 'success')
-const child = await ctx.agentLoop.create(
-  SessionId('grill-child'),
-  { provider: 'mock', model: 'mock' },
-  { parentSession: agent.session.id, origin: 'subagent' },
-)
+const { agent: child } = await ctx.agents.create({
+  sessionId: SessionId('grill-child'),
+  agentOptions: { provider: 'mock', model: 'mock' },
+  meta: { parentSession: agent.session.id, origin: 'subagent' },
+})
 await new Promise(resolve => setTimeout(resolve, 100))
 child.followup(createUserMessage({ content: [{ type: 'text', text: '子任务' }], source: { kind: 'user' } }))
 await waitForIdle(ctx, child)
@@ -381,7 +384,10 @@ async function callTool(target, targetCtx, name) {
   return batch.results[0].result
 }
 
-const gateAgent = await ctx.agentLoop.create(SessionId('grill-gate'), { provider: 'mock', model: 'mock' })
+const { agent: gateAgent } = await ctx.agents.create({
+  sessionId: SessionId('grill-gate'),
+  agentOptions: { provider: 'mock', model: 'mock' },
+})
 await ctx.commands.execute(gateAgent, '/grill hard', [], signal)
 gateAgent.session.append('turn/start', { turn: 1 })
 let blocked = await callTool(gateAgent, ctx, 'edit')
@@ -423,11 +429,11 @@ const offEdit = await callTool(gateAgent, ctx, 'edit')
 assert.equal(offEdit.isError, false, 'an off session is not gated')
 
 // Delegated children cannot ask; the host gate must not deadlock them.
-const gateChild = await ctx.agentLoop.create(
-  SessionId('grill-gate-child'),
-  { provider: 'mock', model: 'mock' },
-  { parentSession: gateAgent.session.id, origin: 'subagent' },
-)
+const { agent: gateChild } = await ctx.agents.create({
+  sessionId: SessionId('grill-gate-child'),
+  agentOptions: { provider: 'mock', model: 'mock' },
+  meta: { parentSession: gateAgent.session.id, origin: 'subagent' },
+})
 await ctx.commands.execute(gateChild, '/grill max', [], signal)
 gateChild.session.append('turn/start', { turn: 1 })
 const childEdit = await callTool(gateChild, ctx, 'edit')
@@ -438,7 +444,10 @@ const extra = await mountContext(4, { allowTools: ['write'] })
 try {
   let writeRunsHere = 0
   extra.ctx.tools.register(dummyTool('write', () => { writeRunsHere += 1 }))
-  const extraAgent = await extra.ctx.agentLoop.create(SessionId('grill-allow'), { provider: 'mock', model: 'mock' })
+  const { agent: extraAgent } = await extra.ctx.agents.create({
+    sessionId: SessionId('grill-allow'),
+    agentOptions: { provider: 'mock', model: 'mock' },
+  })
   await extra.ctx.commands.execute(extraAgent, '/grill hard', [], signal)
   extraAgent.session.append('turn/start', { turn: 1 })
   const allowedByConfig = await callTool(extraAgent, extra.ctx, 'write')

@@ -1,0 +1,22 @@
+README.md
+  h_2fac54bf27bfb1 227-230
+client.js
+  h_2fac54bf27bfb1 418,420
+package.json
+  h_2fac54bf27bfb1 3,12
+tests/client-integration.mts
+  h_2fac54bf27bfb1 58
+tests/host-integration.mts
+  h_2fac54bf27bfb1 89,127-130,357-361,387-390,432-436,447-450
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "260db44c53405b25750c4ad90d40b9c42f62212f",
+  "prompts": {},
+  "humans": {
+    "h_2fac54bf27bfb1": {
+      "author": "DingkunZhou <35418703+Kingzhoudk@users.noreply.github.com>"
+    }
+  }
+}
